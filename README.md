@@ -8,7 +8,7 @@ Mod Geode cho Geometry Dash, thêm shader hậu kỳ kiểu "RTX": bloom, màu �
 **Discord:** https://discord.gg/xppM27hKrt
 
 ## Yêu cầu
-- Windows, Geometry Dash 2.2091
+- Windows hoặc Android, Geometry Dash 2.2091
 - Geode 6.0.0 trở lên
 
 ## Tải và cài

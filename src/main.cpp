@@ -1,5 +1,9 @@
 #include <Geode/Geode.hpp>
+#ifdef GEODE_IS_WINDOWS
 #include <Geode/modify/CCEGLView.hpp>
+#else
+#include <Geode/modify/CCDirector.hpp>
+#endif
 
 using namespace geode::prelude;
 
@@ -16,6 +20,9 @@ void main() {
 static const char* FRAG = R"(
 #ifdef GL_ES
 precision mediump float;
+#define SAMPLES 20
+#else
+#define SAMPLES 40
 #endif
 varying vec2 v_uv;
 uniform sampler2D u_tex;
@@ -36,11 +43,11 @@ void main() {
         texture2D(u_tex, v_uv - off).b
     );
 
-    // Bloom: lay 40 mau theo hinh xoan oc
+    // Bloom: lay mau theo hinh xoan oc
     vec3 glow = vec3(0.0);
     float total = 0.0;
-    for (int i = 0; i < 40; i++) {
-        float t = (float(i) + 0.5) / 40.0;
+    for (int i = 0; i < SAMPLES; i++) {
+        float t = (float(i) + 0.5) / float(SAMPLES);
         float a = float(i) * 2.39996;
         vec2 p = vec2(cos(a), sin(a)) * sqrt(t) * u_radius;
         vec3 s = texture2D(u_tex, v_uv + p).rgb;
@@ -89,7 +96,7 @@ static bool ensureProgram() {
     return true;
 }
 
-static float setting(char const* key) {
+static float readSetting(char const* key) {
     return static_cast<float>(Mod::get()->getSettingValue<double>(key));
 }
 
@@ -134,12 +141,12 @@ static void applyShader() {
     };
     float radius = 0.035f;
     glUniform2f(glGetUniformLocation(id, "u_radius"), radius * s_height / s_width, radius);
-    set("u_bloom", setting("bloom"));
-    set("u_threshold", setting("threshold"));
-    set("u_saturation", setting("saturation"));
-    set("u_contrast", setting("contrast"));
-    set("u_vignette", setting("vignette"));
-    set("u_chroma", setting("chroma"));
+    set("u_bloom", readSetting("bloom"));
+    set("u_threshold", readSetting("threshold"));
+    set("u_saturation", readSetting("saturation"));
+    set("u_contrast", readSetting("contrast"));
+    set("u_vignette", readSetting("vignette"));
+    set("u_chroma", readSetting("chroma"));
 
     static const GLfloat pos[] = { -1, -1,  1, -1,  -1, 1,  1, 1 };
     static const GLfloat uv[]  = {  0,  0,  1,  0,   0, 1,  1, 1 };
@@ -159,9 +166,19 @@ static void applyShader() {
     glActiveTexture(oldUnit);
 }
 
+#ifdef GEODE_IS_WINDOWS
 class $modify(CCEGLView) {
     void swapBuffers() {
         applyShader();
         CCEGLView::swapBuffers();
     }
 };
+#else
+// Android: ve shader sau khi game ve xong khung hinh
+class $modify(CCDirector) {
+    void drawScene() {
+        CCDirector::drawScene();
+        applyShader();
+    }
+};
+#endif

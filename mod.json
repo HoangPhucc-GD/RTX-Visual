@@ -1,11 +1,12 @@
 {
     "geode": "6.0.0",
     "gd": {
-        "win": "2.2091"
+        "win": "2.2091",
+        "android": "2.2091"
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.0.0",
+    "version": "v1.1.0",
     "developer": "HoangPhuccGD",
     "description": "Glow, vivid colors and vignette, like RTX showcase videos.",
     "settings": {

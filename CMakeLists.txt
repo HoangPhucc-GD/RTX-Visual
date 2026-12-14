@@ -3,7 +3,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(rtx-visual VERSION 1.0.0)
+project(rtx-visual VERSION 1.1.0)
 
 add_library(${PROJECT_NAME} SHARED src/main.cpp)
 
@@ -13,3 +13,7 @@ endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 setup_geode_mod(${PROJECT_NAME})
+
+if (ANDROID)
+    target_link_libraries(${PROJECT_NAME} GLESv2)
+endif()
