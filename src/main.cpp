@@ -17,22 +17,62 @@ void main() {
 }
 )";
 
-static const char* FRAG = R"(
+// Loc ra cac vung sang
+static const char* BRIGHT = R"(
 #ifdef GL_ES
 precision mediump float;
-#define SAMPLES 20
-#else
-#define SAMPLES 40
 #endif
 varying vec2 v_uv;
 uniform sampler2D u_tex;
-uniform vec2 u_radius;
-uniform float u_bloom;
+uniform vec2 u_step;
 uniform float u_threshold;
+void main() {
+    vec3 c = (texture2D(u_tex, v_uv + u_step).rgb
+            + texture2D(u_tex, v_uv - u_step).rgb
+            + texture2D(u_tex, v_uv + vec2(u_step.x, -u_step.y)).rgb
+            + texture2D(u_tex, v_uv + vec2(-u_step.x, u_step.y)).rgb) * 0.25;
+    float luma = dot(c, vec3(0.299, 0.587, 0.114));
+    float bright = mix(luma, max(c.r, max(c.g, c.b)), 0.5);
+    gl_FragColor = vec4(c * smoothstep(u_threshold, u_threshold + 0.25, bright), 1.0);
+}
+)";
+
+// Lam mo Gaussian 1 chieu
+static const char* BLUR = R"(
+#ifdef GL_ES
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+uniform vec2 u_step;
+void main() {
+    vec3 c = texture2D(u_tex, v_uv).rgb * 0.227027;
+    c += (texture2D(u_tex, v_uv + u_step * 1.384615).rgb
+        + texture2D(u_tex, v_uv - u_step * 1.384615).rgb) * 0.316216;
+    c += (texture2D(u_tex, v_uv + u_step * 3.230769).rgb
+        + texture2D(u_tex, v_uv - u_step * 3.230769).rgb) * 0.070270;
+    gl_FragColor = vec4(c, 1.0);
+}
+)";
+
+// Ghep anh goc + glow + tia sang + chinh mau
+static const char* COMPOSITE = R"(
+#ifdef GL_ES
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+uniform sampler2D u_b0;
+uniform sampler2D u_b1;
+uniform sampler2D u_b2;
+uniform float u_bloom;
+uniform float u_dark;
+uniform float u_rays;
 uniform float u_saturation;
 uniform float u_contrast;
 uniform float u_vignette;
 uniform float u_chroma;
+uniform float u_compare;
 
 void main() {
     vec2 dir = v_uv - 0.5;
@@ -42,56 +82,125 @@ void main() {
         texture2D(u_tex, v_uv).g,
         texture2D(u_tex, v_uv - off).b
     );
+    col = mix(col, col * col, u_dark);
 
-    // Bloom: lay mau theo hinh xoan oc
-    vec3 glow = vec3(0.0);
-    float total = 0.0;
-    for (int i = 0; i < SAMPLES; i++) {
-        float t = (float(i) + 0.5) / float(SAMPLES);
-        float a = float(i) * 2.39996;
-        vec2 p = vec2(cos(a), sin(a)) * sqrt(t) * u_radius;
-        vec3 s = texture2D(u_tex, v_uv + p).rgb;
-        float luma = dot(s, vec3(0.299, 0.587, 0.114));
-        float bright = mix(luma, max(s.r, max(s.g, s.b)), 0.5);
-        float w = 1.0 - t * 0.8;
-        glow += s * smoothstep(u_threshold, 1.0, bright) * w;
-        total += w;
+    vec3 glow = texture2D(u_b0, v_uv).rgb * 0.6
+              + texture2D(u_b1, v_uv).rgb * 0.9
+              + texture2D(u_b2, v_uv).rgb * 1.2;
+
+    vec2 delta = (v_uv - vec2(0.5, 0.65)) * (0.7 / 24.0);
+    vec2 p = v_uv;
+    vec3 rays = vec3(0.0);
+    float decay = 1.0;
+    for (int i = 0; i < 24; i++) {
+        p -= delta;
+        rays += texture2D(u_b0, p).rgb * decay;
+        decay *= 0.93;
     }
-    glow = clamp(glow / total * u_bloom * 1.8, 0.0, 1.0);
-    col = 1.0 - (1.0 - col) * (1.0 - glow);
+
+    glow = glow * u_bloom + rays * (u_rays / 12.0);
+    col += glow * (1.0 - col * 0.5);
 
     float gray = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(gray), col, u_saturation);
     col = (col - 0.5) * u_contrast + 0.5;
     col *= 1.0 - u_vignette * smoothstep(0.35, 0.75, length(dir));
 
+    // So sanh: nua trai la anh goc
+    if (u_compare > 0.5) {
+        if (v_uv.x < 0.5) col = texture2D(u_tex, v_uv).rgb;
+        if (abs(v_uv.x - 0.5) < 0.0015) col = vec3(1.0);
+    }
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 )";
 
-static CCGLProgram* s_program = nullptr;
-static GLuint s_texture = 0;
+struct BloomTarget {
+    GLuint tex = 0;
+    GLuint fbo = 0;
+    int w = 0;
+    int h = 0;
+};
+
+static CCGLProgram* s_bright = nullptr;
+static CCGLProgram* s_blur = nullptr;
+static CCGLProgram* s_composite = nullptr;
+static BloomTarget s_levels[3][2];
+static GLuint s_scene = 0;
 static int s_width = 0;
 static int s_height = 0;
 static bool s_failed = false;
 
-static bool ensureProgram() {
-    if (s_failed) return false;
-    // Tao lai neu GL context bi reset (vd: doi fullscreen)
-    if (s_program && glIsProgram(s_program->getProgram())) return true;
-
-    s_program = new CCGLProgram();
-    s_program->initWithVertexShaderByteArray(VERT, FRAG);
-    s_program->addAttribute("a_position", kCCVertexAttrib_Position);
-    s_program->addAttribute("a_texCoord", kCCVertexAttrib_TexCoords);
-    s_program->link();
-
+static CCGLProgram* makeProgram(char const* frag) {
+    auto program = new CCGLProgram();
+    program->initWithVertexShaderByteArray(VERT, frag);
+    program->addAttribute("a_position", kCCVertexAttrib_Position);
+    program->addAttribute("a_texCoord", kCCVertexAttrib_TexCoords);
+    program->link();
     GLint ok = GL_FALSE;
-    glGetProgramiv(s_program->getProgram(), GL_LINK_STATUS, &ok);
-    if (!ok) {
+    glGetProgramiv(program->getProgram(), GL_LINK_STATUS, &ok);
+    return ok ? program : nullptr;
+}
+
+static bool ensurePrograms() {
+    if (s_composite && glIsProgram(s_composite->getProgram())) return true;
+
+    // GL context moi: tao lai tat ca
+    s_bright = makeProgram(BRIGHT);
+    s_blur = makeProgram(BLUR);
+    s_composite = makeProgram(COMPOSITE);
+    s_scene = 0;
+    for (auto& level : s_levels) {
+        for (auto& target : level) target = BloomTarget{};
+    }
+    if (!s_bright || !s_blur || !s_composite) {
         log::error("Khong bien dich duoc shader");
         s_failed = true;
         return false;
+    }
+    return true;
+}
+
+static void makeTexture(GLuint& tex, GLenum format, int w, int h) {
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, format, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+static bool ensureTargets(int width, int height) {
+    if (s_scene && s_width == width && s_height == height) return true;
+
+    if (s_scene) {
+        glDeleteTextures(1, &s_scene);
+        for (auto& level : s_levels) {
+            for (auto& target : level) {
+                glDeleteTextures(1, &target.tex);
+                glDeleteFramebuffers(1, &target.fbo);
+            }
+        }
+    }
+    s_width = width;
+    s_height = height;
+    makeTexture(s_scene, GL_RGB, width, height);
+
+    for (int i = 0; i < 3; i++) {
+        for (auto& target : s_levels[i]) {
+            target.h = 270 >> i;
+            target.w = std::max(1, target.h * width / height);
+            makeTexture(target.tex, GL_RGBA, target.w, target.h);
+            glGenFramebuffers(1, &target.fbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.tex, 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                log::error("Khong tao duoc framebuffer");
+                s_failed = true;
+                return false;
+            }
+        }
     }
     return true;
 }
@@ -100,70 +209,103 @@ static float readSetting(char const* key) {
     return static_cast<float>(Mod::get()->getSettingValue<double>(key));
 }
 
+static void setFloat(CCGLProgram* program, char const* name, float value) {
+    glUniform1f(glGetUniformLocation(program->getProgram(), name), value);
+}
+
+// Ve 1 buoc: lay anh source, ve vao target
+static void pass(CCGLProgram* program, GLuint source, BloomTarget const& target, float stepX, float stepY) {
+    glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+    glViewport(0, 0, target.w, target.h);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glUniform2f(glGetUniformLocation(program->getProgram(), "u_step"), stepX, stepY);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
 static void applyShader() {
-    if (!Mod::get()->getSettingValue<bool>("enabled")) return;
+    if (s_failed || !Mod::get()->getSettingValue<bool>("enabled")) return;
     if (Mod::get()->getSettingValue<bool>("levels-only") && !PlayLayer::get()) return;
 
     GLint vp[4];
     glGetIntegerv(GL_VIEWPORT, vp);
-    if (vp[2] <= 0 || vp[3] <= 0 || !ensureProgram()) return;
+    if (vp[2] <= 0 || vp[3] <= 0 || !ensurePrograms()) return;
 
     // Luu trang thai GL de tra lai sau khi ve
-    GLint oldTexture = 0, oldBuffer = 0, oldUnit = 0;
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldUnit);
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+    GLint oldFbo = 0, oldBuffer = 0, oldUnit = 0;
+    GLint oldTextures[4] = {};
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFbo);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldBuffer);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldUnit);
+    for (int i = 0; i < 4; i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTextures[i]);
+    }
     GLboolean blend = glIsEnabled(GL_BLEND);
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glActiveTexture(GL_TEXTURE0);
 
-    if (!s_texture || !glIsTexture(s_texture)) {
-        glGenTextures(1, &s_texture);
-        s_width = s_height = 0;
+    if (ensureTargets(vp[2], vp[3])) {
+        // Chup khung hinh hien tai
+        glBindFramebuffer(GL_FRAMEBUFFER, oldFbo);
+        glBindTexture(GL_TEXTURE_2D, s_scene);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vp[0], vp[1], vp[2], vp[3]);
+
+        static const GLfloat pos[] = { -1, -1,  1, -1,  -1, 1,  1, 1 };
+        static const GLfloat uv[]  = {  0,  0,  1,  0,   0, 1,  1, 1 };
+        glDisable(GL_BLEND);
+        glDisable(GL_SCISSOR_TEST);
+        ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, pos);
+        glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uv);
+
+        auto& first = s_levels[0][0];
+        s_bright->use();
+        setFloat(s_bright, "u_threshold", readSetting("glow-threshold"));
+        pass(s_bright, s_scene, first, 0.25f / first.w, 0.25f / first.h);
+
+        s_blur->use();
+        GLuint source = first.tex;
+        for (auto& level : s_levels) {
+            pass(s_blur, source, level[1], 1.f / level[1].w, 0.f);
+            pass(s_blur, level[1].tex, level[0], 0.f, 1.f / level[0].h);
+            source = level[0].tex;
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, oldFbo);
+        glViewport(vp[0], vp[1], vp[2], vp[3]);
+        s_composite->use();
+        auto id = s_composite->getProgram();
+        char const* names[] = { "u_b0", "u_b1", "u_b2" };
+        for (int i = 0; i < 3; i++) {
+            glActiveTexture(GL_TEXTURE1 + i);
+            glBindTexture(GL_TEXTURE_2D, s_levels[i][0].tex);
+            glUniform1i(glGetUniformLocation(id, names[i]), i + 1);
+        }
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, s_scene);
+        setFloat(s_composite, "u_bloom", readSetting("glow"));
+        setFloat(s_composite, "u_dark", readSetting("darkness"));
+        setFloat(s_composite, "u_rays", readSetting("rays"));
+        setFloat(s_composite, "u_saturation", readSetting("saturation"));
+        setFloat(s_composite, "u_contrast", readSetting("contrast"));
+        setFloat(s_composite, "u_vignette", readSetting("vignette"));
+        setFloat(s_composite, "u_chroma", readSetting("chroma"));
+        setFloat(s_composite, "u_compare", Mod::get()->getSettingValue<bool>("compare") ? 1.f : 0.f);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
-    glBindTexture(GL_TEXTURE_2D, s_texture);
-    if (s_width != vp[2] || s_height != vp[3]) {
-        s_width = vp[2];
-        s_height = vp[3];
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, s_width, s_height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // Tra lai trang thai cu
+    glBindFramebuffer(GL_FRAMEBUFFER, oldFbo);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+    for (int i = 0; i < 4; i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, oldTextures[i]);
     }
-    // Chup khung hinh hien tai
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vp[0], vp[1], s_width, s_height);
-
-    s_program->use();
-    auto id = s_program->getProgram();
-    auto set = [id](char const* name, float value) {
-        glUniform1f(glGetUniformLocation(id, name), value);
-    };
-    float radius = 0.035f;
-    glUniform2f(glGetUniformLocation(id, "u_radius"), radius * s_height / s_width, radius);
-    set("u_bloom", readSetting("bloom"));
-    set("u_threshold", readSetting("threshold"));
-    set("u_saturation", readSetting("saturation"));
-    set("u_contrast", readSetting("contrast"));
-    set("u_vignette", readSetting("vignette"));
-    set("u_chroma", readSetting("chroma"));
-
-    static const GLfloat pos[] = { -1, -1,  1, -1,  -1, 1,  1, 1 };
-    static const GLfloat uv[]  = {  0,  0,  1,  0,   0, 1,  1, 1 };
-
-    glDisable(GL_BLEND);
-    glDisable(GL_SCISSOR_TEST);
-    ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, pos);
-    glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uv);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-
+    glActiveTexture(oldUnit);
+    glBindBuffer(GL_ARRAY_BUFFER, oldBuffer);
     if (blend) glEnable(GL_BLEND);
     if (scissor) glEnable(GL_SCISSOR_TEST);
-    glBindBuffer(GL_ARRAY_BUFFER, oldBuffer);
-    glBindTexture(GL_TEXTURE_2D, oldTexture);
-    glActiveTexture(oldUnit);
 }
 
 #ifdef GEODE_IS_WINDOWS

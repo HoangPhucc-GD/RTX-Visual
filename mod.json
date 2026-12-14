@@ -6,7 +6,7 @@
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.1.0",
+    "version": "v1.2.0",
     "developer": "HoangPhuccGD",
     "description": "Glow, vivid colors and vignette, like RTX showcase videos.",
     "settings": {
@@ -20,9 +20,44 @@
             "name": "Chi bat khi choi level",
             "default": true
         },
-        "bloom": {
+        "compare": {
+            "type": "bool",
+            "name": "So sanh truoc/sau",
+            "default": false
+        },
+        "glow": {
             "type": "float",
-            "name": "Do phat sang (bloom)",
+            "name": "Do phat sang",
+            "default": 1.4,
+            "min": 0.0,
+            "max": 3.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "glow-threshold": {
+            "type": "float",
+            "name": "Nguong phat sang",
+            "default": 0.6,
+            "min": 0.3,
+            "max": 0.9,
+            "control": {
+                "slider": true
+            }
+        },
+        "darkness": {
+            "type": "float",
+            "name": "Toi nen",
+            "default": 0.35,
+            "min": 0.0,
+            "max": 1.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "rays": {
+            "type": "float",
+            "name": "Tia sang",
             "default": 0.8,
             "min": 0.0,
             "max": 2.0,
@@ -30,20 +65,10 @@
                 "slider": true
             }
         },
-        "threshold": {
-            "type": "float",
-            "name": "Nguong phat sang",
-            "default": 0.65,
-            "min": 0.3,
-            "max": 0.95,
-            "control": {
-                "slider": true
-            }
-        },
         "saturation": {
             "type": "float",
             "name": "Do dam mau",
-            "default": 1.2,
+            "default": 1.25,
             "min": 0.5,
             "max": 2.0,
             "control": {
@@ -72,8 +97,8 @@
         },
         "chroma": {
             "type": "float",
-            "name": "Lech mau (chromatic)",
-            "default": 0.3,
+            "name": "Lech mau",
+            "default": 0.1,
             "min": 0.0,
             "max": 1.0,
             "control": {
