@@ -1,0 +1,23 @@
+name: Build Geode Mod
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+
+jobs:
+  build:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RTX-Visual
+          path: ${{ steps.build.outputs.build-output }}

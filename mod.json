@@ -1,0 +1,87 @@
+{
+    "geode": "6.0.0",
+    "gd": {
+        "win": "2.2091"
+    },
+    "id": "hoangphuccgd.rtx-visual",
+    "name": "RTX Visual",
+    "version": "v1.0.0",
+    "developer": "HoangPhuccGD",
+    "description": "Glow, vivid colors and vignette, like RTX showcase videos.",
+    "settings": {
+        "enabled": {
+            "type": "bool",
+            "name": "Bat shader",
+            "default": true
+        },
+        "levels-only": {
+            "type": "bool",
+            "name": "Chi bat khi choi level",
+            "default": true
+        },
+        "bloom": {
+            "type": "float",
+            "name": "Do phat sang (bloom)",
+            "default": 0.8,
+            "min": 0.0,
+            "max": 2.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "threshold": {
+            "type": "float",
+            "name": "Nguong phat sang",
+            "default": 0.65,
+            "min": 0.3,
+            "max": 0.95,
+            "control": {
+                "slider": true
+            }
+        },
+        "saturation": {
+            "type": "float",
+            "name": "Do dam mau",
+            "default": 1.2,
+            "min": 0.5,
+            "max": 2.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "contrast": {
+            "type": "float",
+            "name": "Tuong phan",
+            "default": 1.1,
+            "min": 0.8,
+            "max": 1.5,
+            "control": {
+                "slider": true
+            }
+        },
+        "vignette": {
+            "type": "float",
+            "name": "Toi vien",
+            "default": 0.35,
+            "min": 0.0,
+            "max": 1.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "chroma": {
+            "type": "float",
+            "name": "Lech mau (chromatic)",
+            "default": 0.3,
+            "min": 0.0,
+            "max": 1.0,
+            "control": {
+                "slider": true
+            }
+        }
+    },
+    "links": {
+        "community": "https://discord.gg/xppM27hKrt",
+        "source": "https://github.com/Hoangphucc-GD/rtx-visual"
+    }
+}
