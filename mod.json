@@ -6,7 +6,7 @@
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.2.2",
+    "version": "v1.2.3",
     "developer": "HoangPhuccGD",
     "description": "RTX-style visuals: soft glow, light rays, darker backgrounds and vivid colors.",
     "settings": {
@@ -34,10 +34,10 @@
             "default": true,
             "description": "Weakens the glow when most of the screen is bright, so flashes are not blinding."
         },
-        "glow-strength": {
+        "glow-amount": {
             "type": "float",
             "name": "Glow Strength",
-            "default": 0.7,
+            "default": 1.1,
             "min": 0.0,
             "max": 2.0,
             "control": {
@@ -67,10 +67,10 @@
             },
             "description": "Darkens dim areas so the glow stands out."
         },
-        "ray-strength": {
+        "ray-amount": {
             "type": "float",
             "name": "Light Rays",
-            "default": 0.3,
+            "default": 0.5,
             "min": 0.0,
             "max": 1.5,
             "control": {

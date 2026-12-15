@@ -109,7 +109,7 @@ void main() {
     float calm = 1.0 - u_antiflash * smoothstep(0.35, 0.8, avg);
 
     glow = glow * u_bloom + rays * (u_rays / 12.0);
-    glow /= (1.0 + glow); // soft limit so the glow never blows out
+    glow /= (1.0 + glow * 0.5); // soft limit so the glow never blows out
     col += glow * calm * (1.0 - col * 0.5);
 
     float gray = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -295,9 +295,9 @@ static void applyShader() {
         }
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, s_scene);
-        setFloat(s_composite, "u_bloom", readSetting("glow-strength"));
+        setFloat(s_composite, "u_bloom", readSetting("glow-amount"));
         setFloat(s_composite, "u_dark", readSetting("darkness"));
-        setFloat(s_composite, "u_rays", readSetting("ray-strength"));
+        setFloat(s_composite, "u_rays", readSetting("ray-amount"));
         setFloat(s_composite, "u_saturation", readSetting("saturation"));
         setFloat(s_composite, "u_contrast", readSetting("contrast"));
         setFloat(s_composite, "u_vignette", readSetting("vignette"));

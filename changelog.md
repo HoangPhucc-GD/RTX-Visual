@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.3
+- Balanced default look: clearly visible glow and light rays, still safe from blinding flashes
+- Made the glow soft limit gentler
+- Glow and light ray settings were renamed again, so they start from the new defaults
+
 ## v1.2.2
 - Softer default look: lower glow and light ray strength
 - Added Anti-Flash option that weakens the glow when the screen flashes bright
