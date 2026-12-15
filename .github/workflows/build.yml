@@ -42,6 +42,9 @@ jobs:
       - uses: geode-sdk/build-geode-mod/combine@main
         id: build
 
+      - name: List files inside the .geode
+        run: find "${{ steps.build.outputs.build-output }}" -name '*.geode' -exec unzip -l {} \;
+
       - uses: actions/upload-artifact@v7
         with:
           name: RTX-Visual

@@ -1,6 +1,23 @@
 # RTX Visual
-Hiệu ứng hậu kỳ: bloom, màu đậm, tương phản, tối viền, lệch màu.
 
-Tạo bởi **HoangPhuccGD**
+Give Geometry Dash an **RTX-style look**. This is a post-processing effect, not real ray tracing.
 
-Discord: https://discord.gg/xppM27hKrt
+## Features
+- Multi-layer **soft glow** around bright objects
+- **Light rays** coming from bright areas
+- Darker backgrounds so lights stand out
+- Saturation, contrast, vignette and chromatic aberration
+- **Before/After compare** mode
+
+## Tips
+- Open the mod **settings** to adjust every effect.
+- Too bright? Raise **Glow Threshold** or lower **Glow Strength**.
+- Lagging? Turn off other shader mods, or disable this one in heavy levels.
+
+## Platforms
+Windows, Android 32-bit and Android 64-bit (GD 2.2091).
+
+## Credits
+Created by **HoangPhuccGD**
+
+Discord: [Join our server](https://discord.gg/xppM27hKrt)

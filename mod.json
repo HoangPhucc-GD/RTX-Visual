@@ -6,104 +6,115 @@
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.2.0",
+    "version": "v1.2.1",
     "developer": "HoangPhuccGD",
-    "description": "Glow, vivid colors and vignette, like RTX showcase videos.",
+    "description": "RTX-style visuals: soft glow, light rays, darker backgrounds and vivid colors.",
     "settings": {
         "enabled": {
             "type": "bool",
-            "name": "Bat shader",
-            "default": true
+            "name": "Enable Shader",
+            "default": true,
+            "description": "Turn the whole effect on or off."
         },
         "levels-only": {
             "type": "bool",
-            "name": "Chi bat khi choi level",
-            "default": true
+            "name": "Only In Levels",
+            "default": true,
+            "description": "Apply the effect only while playing a level, not in menus."
         },
         "compare": {
             "type": "bool",
-            "name": "So sanh truoc/sau",
-            "default": false
+            "name": "Before/After Compare",
+            "default": false,
+            "description": "Left half shows the original image, right half shows the effect."
         },
         "glow": {
             "type": "float",
-            "name": "Do phat sang",
+            "name": "Glow Strength",
             "default": 1.4,
             "min": 0.0,
             "max": 3.0,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "How strong the glow around bright objects is."
         },
         "glow-threshold": {
             "type": "float",
-            "name": "Nguong phat sang",
+            "name": "Glow Threshold",
             "default": 0.6,
             "min": 0.3,
             "max": 0.9,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Higher values make only the brightest objects glow."
         },
         "darkness": {
             "type": "float",
-            "name": "Toi nen",
+            "name": "Background Darkness",
             "default": 0.35,
             "min": 0.0,
             "max": 1.0,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Darkens dim areas so the glow stands out."
         },
         "rays": {
             "type": "float",
-            "name": "Tia sang",
+            "name": "Light Rays",
             "default": 0.8,
             "min": 0.0,
             "max": 2.0,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Strength of the light rays. Set to 0 to disable."
         },
         "saturation": {
             "type": "float",
-            "name": "Do dam mau",
+            "name": "Saturation",
             "default": 1.25,
             "min": 0.5,
             "max": 2.0,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Color intensity."
         },
         "contrast": {
             "type": "float",
-            "name": "Tuong phan",
+            "name": "Contrast",
             "default": 1.1,
             "min": 0.8,
             "max": 1.5,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Difference between light and dark areas."
         },
         "vignette": {
             "type": "float",
-            "name": "Toi vien",
+            "name": "Vignette",
             "default": 0.35,
             "min": 0.0,
             "max": 1.0,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Darkens the screen edges."
         },
         "chroma": {
             "type": "float",
-            "name": "Lech mau",
+            "name": "Chromatic Aberration",
             "default": 0.1,
             "min": 0.0,
             "max": 1.0,
             "control": {
                 "slider": true
-            }
+            },
+            "description": "Slight color split near the screen edges."
         }
     },
     "links": {

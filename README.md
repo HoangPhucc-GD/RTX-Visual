@@ -1,22 +1,19 @@
 # RTX Visual
 
-Mod Geode cho Geometry Dash, thêm shader hậu kỳ kiểu "RTX": bloom, màu đậm, tương phản, tối viền, lệch màu.
-Đây là hiệu ứng giả lập, không phải ray tracing thật.
+A Geode mod for Geometry Dash that adds an RTX-style post-processing effect: glow, light rays, vivid colors and more.
+It is a simulated effect, not real ray tracing.
 
-**Tạo bởi:** HoangPhuccGD
+**Created by:** HoangPhuccGD
 **GitHub:** https://github.com/Hoangphucc-GD/rtx-visual
 **Discord:** https://discord.gg/xppM27hKrt
 
-## Yêu cầu
-- Windows hoặc Android, Geometry Dash 2.2091
-- Geode 6.0.0 trở lên
+## Requirements
+- Windows or Android, Geometry Dash 2.2091
+- Geode 6.0.0 or newer
 
-## Tải và cài
-1. Vào tab **Actions**, mở lần build mới nhất có dấu tích xanh.
-2. Tải file ở mục **Artifacts** rồi giải nén.
-3. Chép file `.geode` vào thư mục `Geometry Dash/geode/mods`.
+## Install
+1. Open the **Actions** tab and select the latest successful build.
+2. Download the **RTX-Visual** artifact and unzip it.
+3. Put the `.geode` file into your Geode `mods` folder and restart the game.
 
-## Tự build
-```
-geode build
-```
+See [changelog.md](changelog.md) for version history.

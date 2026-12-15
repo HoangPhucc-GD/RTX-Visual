@@ -17,7 +17,7 @@ void main() {
 }
 )";
 
-// Loc ra cac vung sang
+// Extract bright areas
 static const char* BRIGHT = R"(
 #ifdef GL_ES
 precision mediump float;
@@ -37,7 +37,7 @@ void main() {
 }
 )";
 
-// Lam mo Gaussian 1 chieu
+// One-direction Gaussian blur
 static const char* BLUR = R"(
 #ifdef GL_ES
 precision mediump float;
@@ -55,7 +55,7 @@ void main() {
 }
 )";
 
-// Ghep anh goc + glow + tia sang + chinh mau
+// Combine scene + glow + light rays + color grading
 static const char* COMPOSITE = R"(
 #ifdef GL_ES
 precision mediump float;
@@ -106,7 +106,7 @@ void main() {
     col = (col - 0.5) * u_contrast + 0.5;
     col *= 1.0 - u_vignette * smoothstep(0.35, 0.75, length(dir));
 
-    // So sanh: nua trai la anh goc
+    // Compare mode: left half is the original
     if (u_compare > 0.5) {
         if (v_uv.x < 0.5) col = texture2D(u_tex, v_uv).rgb;
         if (abs(v_uv.x - 0.5) < 0.0015) col = vec3(1.0);
@@ -145,7 +145,7 @@ static CCGLProgram* makeProgram(char const* frag) {
 static bool ensurePrograms() {
     if (s_composite && glIsProgram(s_composite->getProgram())) return true;
 
-    // GL context moi: tao lai tat ca
+    // New GL context: recreate everything
     s_bright = makeProgram(BRIGHT);
     s_blur = makeProgram(BLUR);
     s_composite = makeProgram(COMPOSITE);
@@ -154,7 +154,7 @@ static bool ensurePrograms() {
         for (auto& target : level) target = BloomTarget{};
     }
     if (!s_bright || !s_blur || !s_composite) {
-        log::error("Khong bien dich duoc shader");
+        log::error("Failed to compile shaders");
         s_failed = true;
         return false;
     }
@@ -196,7 +196,7 @@ static bool ensureTargets(int width, int height) {
             glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.tex, 0);
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                log::error("Khong tao duoc framebuffer");
+                log::error("Failed to create framebuffer");
                 s_failed = true;
                 return false;
             }
@@ -213,7 +213,7 @@ static void setFloat(CCGLProgram* program, char const* name, float value) {
     glUniform1f(glGetUniformLocation(program->getProgram(), name), value);
 }
 
-// Ve 1 buoc: lay anh source, ve vao target
+// One pass: read source, draw into target
 static void pass(CCGLProgram* program, GLuint source, BloomTarget const& target, float stepX, float stepY) {
     glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
     glViewport(0, 0, target.w, target.h);
@@ -230,7 +230,7 @@ static void applyShader() {
     glGetIntegerv(GL_VIEWPORT, vp);
     if (vp[2] <= 0 || vp[3] <= 0 || !ensurePrograms()) return;
 
-    // Luu trang thai GL de tra lai sau khi ve
+    // Save GL state so it can be restored
     GLint oldFbo = 0, oldBuffer = 0, oldUnit = 0;
     GLint oldTextures[4] = {};
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFbo);
@@ -245,7 +245,7 @@ static void applyShader() {
     glActiveTexture(GL_TEXTURE0);
 
     if (ensureTargets(vp[2], vp[3])) {
-        // Chup khung hinh hien tai
+        // Capture the current frame
         glBindFramebuffer(GL_FRAMEBUFFER, oldFbo);
         glBindTexture(GL_TEXTURE_2D, s_scene);
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vp[0], vp[1], vp[2], vp[3]);
@@ -295,7 +295,7 @@ static void applyShader() {
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    // Tra lai trang thai cu
+    // Restore GL state
     glBindFramebuffer(GL_FRAMEBUFFER, oldFbo);
     glViewport(vp[0], vp[1], vp[2], vp[3]);
     for (int i = 0; i < 4; i++) {
@@ -316,7 +316,7 @@ class $modify(CCEGLView) {
     }
 };
 #else
-// Android: ve shader sau khi game ve xong khung hinh
+// Android: apply the shader after the game draws the frame
 class $modify(CCDirector) {
     void drawScene() {
         CCDirector::drawScene();
