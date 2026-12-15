@@ -7,11 +7,12 @@ Give Geometry Dash an **RTX-style look**. This is a post-processing effect, not 
 - **Light rays** coming from bright areas
 - Darker backgrounds so lights stand out
 - Saturation, contrast, vignette and chromatic aberration
+- **Anti-Flash** option for bright flashing levels
 - **Before/After compare** mode
 
 ## Tips
 - Open the mod **settings** to adjust every effect.
-- Too bright? Raise **Glow Threshold** or lower **Glow Strength**.
+- Too bright? Lower **Glow Strength** or **Light Rays**, raise **Glow Threshold**, and keep **Anti-Flash** on.
 - Lagging? Turn off other shader mods, or disable this one in heavy levels.
 
 ## Platforms

@@ -73,6 +73,7 @@ uniform float u_contrast;
 uniform float u_vignette;
 uniform float u_chroma;
 uniform float u_compare;
+uniform float u_antiflash;
 
 void main() {
     vec2 dir = v_uv - 0.5;
@@ -98,8 +99,18 @@ void main() {
         decay *= 0.93;
     }
 
+    // Anti-flash: weaken the glow when most of the screen is bright
+    vec3 spots = texture2D(u_b2, vec2(0.5)).rgb
+               + texture2D(u_b2, vec2(0.2, 0.2)).rgb
+               + texture2D(u_b2, vec2(0.8, 0.2)).rgb
+               + texture2D(u_b2, vec2(0.2, 0.8)).rgb
+               + texture2D(u_b2, vec2(0.8, 0.8)).rgb;
+    float avg = dot(spots, vec3(0.2126, 0.7152, 0.0722)) / 5.0;
+    float calm = 1.0 - u_antiflash * smoothstep(0.35, 0.8, avg);
+
     glow = glow * u_bloom + rays * (u_rays / 12.0);
-    col += glow * (1.0 - col * 0.5);
+    glow /= (1.0 + glow); // soft limit so the glow never blows out
+    col += glow * calm * (1.0 - col * 0.5);
 
     float gray = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(gray), col, u_saturation);
@@ -284,13 +295,14 @@ static void applyShader() {
         }
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, s_scene);
-        setFloat(s_composite, "u_bloom", readSetting("glow"));
+        setFloat(s_composite, "u_bloom", readSetting("glow-strength"));
         setFloat(s_composite, "u_dark", readSetting("darkness"));
-        setFloat(s_composite, "u_rays", readSetting("rays"));
+        setFloat(s_composite, "u_rays", readSetting("ray-strength"));
         setFloat(s_composite, "u_saturation", readSetting("saturation"));
         setFloat(s_composite, "u_contrast", readSetting("contrast"));
         setFloat(s_composite, "u_vignette", readSetting("vignette"));
         setFloat(s_composite, "u_chroma", readSetting("chroma"));
+        setFloat(s_composite, "u_antiflash", Mod::get()->getSettingValue<bool>("anti-flash") ? 1.f : 0.f);
         setFloat(s_composite, "u_compare", Mod::get()->getSettingValue<bool>("compare") ? 1.f : 0.f);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }

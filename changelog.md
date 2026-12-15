@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.2
+- Softer default look: lower glow and light ray strength
+- Added Anti-Flash option that weakens the glow when the screen flashes bright
+- The glow now has a soft limit, so it never blows out
+- Glow and light ray settings were renamed, so they start from the new defaults
+
 ## v1.2.1
 - Translated the whole mod to English
 - Added this changelog, setting descriptions and a detailed mod description
