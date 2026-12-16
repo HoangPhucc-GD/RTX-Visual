@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.3.4
+- Added the mod logo
+
 ## v1.3.3
 - Smart Mode no longer cuts the effect almost completely on bright levels
 - Bright levels now keep 30% of the glow by default
