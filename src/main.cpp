@@ -110,9 +110,10 @@ void main() {
     float avg = dot(spots, vec3(0.2126, 0.7152, 0.0722)) / 5.0;
     float calm = 1.0 - u_antiflash * smoothstep(0.35, 0.8, avg);
 
-    // Smart mode: dark screens get more effect, bright screens get less
-    float screen = dot(texture2D(u_avg, vec2(0.5)).rgb, vec3(0.2126, 0.7152, 0.0722));
-    float bright = smoothstep(0.25, 0.55, screen);
+    // Smart mode: measure how much of the screen is bright enough to glow.
+    // Dark screens get more effect, screens full of bright blocks get less.
+    float screen = dot(texture2D(u_avg, vec2(0.5)).rgb, vec3(0.2126, 0.7152, 0.0722)) / 6.0;
+    float bright = smoothstep(0.02, 0.14, screen);
     float aim = mix(1.5, 0.05, bright);
     float smart = mix(1.0, aim, u_smart);
     float cut = u_smart * bright;
@@ -131,17 +132,17 @@ void main() {
     if (u_compare > 0.5) {
         if (v_uv.x < 0.5) col = texture2D(u_tex, v_uv).rgb;
         if (abs(v_uv.x - 0.5) < 0.0015) col = vec3(1.0);
-        // Bar at the top: length = measured screen brightness, red = effect reduced, green = effect boosted
+        // Bar at the top: length = how much of the screen is bright, red = effect reduced, green = effect boosted
         if (v_uv.y > 0.96) {
             if (v_uv.x < 0.5) col = vec3(0.1);
-            if (v_uv.x < screen * 0.5) col = smart < 0.999 ? vec3(1.0, 0.25, 0.25) : vec3(0.25, 1.0, 0.35);
+            if (v_uv.x < clamp(screen * 3.0, 0.0, 1.0) * 0.5) col = smart < 0.999 ? vec3(1.0, 0.25, 0.25) : vec3(0.25, 1.0, 0.35);
         }
     }
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 )";
 
-// Average color of the screen, step 1: scene -> 16x16
+// Average of the bright areas, step 1: bright texture -> 16x16
 static const char* AVG1 = R"(
 #ifdef GL_ES
 precision highp float;
@@ -160,7 +161,7 @@ void main() {
 }
 )";
 
-// Average color of the screen, step 2: 16x16 -> 1x1, smoothed over time
+// Average of the bright areas, step 2: 16x16 -> 1x1, smoothed over time
 static const char* AVG2 = R"(
 #ifdef GL_ES
 precision highp float;
@@ -177,7 +178,8 @@ void main() {
         }
     }
     vec3 prev = texture2D(u_prev, vec2(0.5)).rgb;
-    gl_FragColor = vec4(mix(prev, sum / 64.0, u_rate), 1.0);
+    // Stored x6 for precision (the values are small); the composite shader divides by 6 again
+    gl_FragColor = vec4(mix(prev, sum / 64.0 * 6.0, u_rate), 1.0);
 }
 )";
 
@@ -354,10 +356,16 @@ static void applyShader() {
         glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uv);
 
         bool smart = Mod::get()->getSettingValue<bool>("smart-mode");
+
+        auto& first = s_levels[0][0];
+        s_bright->use();
+        setFloat(s_bright, "u_threshold", readSetting("glow-threshold"));
+        pass(s_bright, s_scene, first, 0.25f / first.w, 0.25f / first.h);
+
         if (smart) {
-            // Measure how bright the screen is (smoothed over time)
+            // Measure how much of the screen is bright enough to glow (smoothed over time)
             s_avg1->use();
-            pass(s_avg1, s_scene, s_avgSmall, 0.f, 0.f);
+            pass(s_avg1, first.tex, s_avgSmall, 0.f, 0.f);
             s_avg2->use();
             auto& prev = s_avgPair[s_avgIndex];
             auto& next = s_avgPair[1 - s_avgIndex];
@@ -372,11 +380,6 @@ static void applyShader() {
         } else {
             s_avgReady = false;
         }
-
-        auto& first = s_levels[0][0];
-        s_bright->use();
-        setFloat(s_bright, "u_threshold", readSetting("glow-threshold"));
-        pass(s_bright, s_scene, first, 0.25f / first.w, 0.25f / first.h);
 
         s_blur->use();
         GLuint source = first.tex;

@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.2
+- Fixed Smart Mode: it now measures how much of the screen is bright enough to glow, instead of the average brightness
+- Levels with white clouds, bright skies or white blocks now get a much weaker glow
+
 ## v1.3.1
 - Smart Mode is stronger: bright screens now get almost no glow, a slightly darker image and no extra contrast
 - Compare mode now shows a brightness bar at the top, so you can see what Smart Mode measures

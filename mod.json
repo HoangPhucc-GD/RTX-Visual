@@ -6,7 +6,7 @@
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.3.1",
+    "version": "v1.3.2",
     "developer": "HoangPhuccGD",
     "description": "RTX-style visuals: soft glow, light rays, darker backgrounds and vivid colors.",
     "settings": {
@@ -26,7 +26,7 @@
             "type": "bool",
             "name": "Before/After Compare",
             "default": false,
-            "description": "Left half shows the original image, right half shows the effect. Also shows a bar at the top: its length is the measured screen brightness (red = effect reduced, green = effect boosted)."
+            "description": "Left half shows the original image, right half shows the effect. Also shows a bar at the top: its length is how much of the screen is bright (red = effect reduced, green = effect boosted)."
         },
         "anti-flash": {
             "type": "bool",
@@ -38,7 +38,7 @@
             "type": "bool",
             "name": "Smart Mode",
             "default": true,
-            "description": "Measures how bright the screen is. On bright screens it weakens the glow and slightly darkens the image. On dark screens it strengthens the effect."
+            "description": "Measures how much of the screen is bright (white blocks, clouds, bright sky). Bright screens get a weaker glow and a slightly darker image. Dark screens get a stronger effect."
         },
         "smart-strength": {
             "type": "float",
