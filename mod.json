@@ -6,7 +6,7 @@
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.2.3",
+    "version": "v1.3.0",
     "developer": "HoangPhuccGD",
     "description": "RTX-style visuals: soft glow, light rays, darker backgrounds and vivid colors.",
     "settings": {
@@ -33,6 +33,23 @@
             "name": "Anti-Flash",
             "default": true,
             "description": "Weakens the glow when most of the screen is bright, so flashes are not blinding."
+        },
+        "smart-mode": {
+            "type": "bool",
+            "name": "Smart Mode",
+            "default": true,
+            "description": "Measures how bright the screen is. Lowers the effect when the screen is full of bright blocks (white, etc.) and raises it when the screen is dark."
+        },
+        "smart-strength": {
+            "type": "float",
+            "name": "Smart Strength",
+            "default": 1.0,
+            "min": 0.0,
+            "max": 1.0,
+            "description": "How strongly Smart Mode changes the effect. 0 = no change, 1 = full.",
+            "control": {
+                "slider": true
+            }
         },
         "glow-amount": {
             "type": "float",

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.0
+- Added Smart Mode: the effect adapts to how bright the visible screen is
+- Bright levels (white blocks, bright backgrounds) get a weaker effect to avoid glare
+- Dark levels (black blocks, dark backgrounds) get a stronger effect
+- Added Smart Strength setting
+
 ## v1.2.3
 - Balanced default look: clearly visible glow and light rays, still safe from blinding flashes
 - Made the glow soft limit gentler

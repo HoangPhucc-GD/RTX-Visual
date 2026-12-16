@@ -7,6 +7,7 @@ Give Geometry Dash an **RTX-style look**. This is a post-processing effect, not 
 - **Light rays** coming from bright areas
 - Darker backgrounds so lights stand out
 - Saturation, contrast, vignette and chromatic aberration
+- **Smart Mode**: lowers the effect on bright levels and raises it on dark ones
 - **Anti-Flash** option for bright flashing levels
 - **Before/After compare** mode
 

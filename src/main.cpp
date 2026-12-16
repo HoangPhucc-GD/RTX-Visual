@@ -74,6 +74,8 @@ uniform float u_vignette;
 uniform float u_chroma;
 uniform float u_compare;
 uniform float u_antiflash;
+uniform sampler2D u_avg;
+uniform float u_smart;
 
 void main() {
     vec2 dir = v_uv - 0.5;
@@ -108,7 +110,12 @@ void main() {
     float avg = dot(spots, vec3(0.2126, 0.7152, 0.0722)) / 5.0;
     float calm = 1.0 - u_antiflash * smoothstep(0.35, 0.8, avg);
 
-    glow = glow * u_bloom + rays * (u_rays / 12.0);
+    // Smart mode: dark screens get more effect, bright screens get less
+    float screen = dot(texture2D(u_avg, vec2(0.5)).rgb, vec3(0.2126, 0.7152, 0.0722));
+    float aim = mix(1.4, 0.35, smoothstep(0.30, 0.65, screen));
+    float smart = mix(1.0, aim, u_smart);
+
+    glow = (glow * u_bloom + rays * (u_rays / 12.0)) * smart;
     glow /= (1.0 + glow * 0.5); // soft limit so the glow never blows out
     col += glow * calm * (1.0 - col * 0.5);
 
@@ -126,6 +133,46 @@ void main() {
 }
 )";
 
+// Average color of the screen, step 1: scene -> 16x16
+static const char* AVG1 = R"(
+#ifdef GL_ES
+precision highp float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+void main() {
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            vec2 o = (vec2(float(x), float(y)) + 0.5) / 8.0 - 0.5;
+            sum += texture2D(u_tex, v_uv + o / 16.0).rgb;
+        }
+    }
+    gl_FragColor = vec4(sum / 64.0, 1.0);
+}
+)";
+
+// Average color of the screen, step 2: 16x16 -> 1x1, smoothed over time
+static const char* AVG2 = R"(
+#ifdef GL_ES
+precision highp float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+uniform sampler2D u_prev;
+uniform float u_rate;
+void main() {
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            sum += texture2D(u_tex, (vec2(float(x), float(y)) * 2.0 + 1.0) / 16.0).rgb;
+        }
+    }
+    vec3 prev = texture2D(u_prev, vec2(0.5)).rgb;
+    gl_FragColor = vec4(mix(prev, sum / 64.0, u_rate), 1.0);
+}
+)";
+
 struct BloomTarget {
     GLuint tex = 0;
     GLuint fbo = 0;
@@ -136,7 +183,13 @@ struct BloomTarget {
 static CCGLProgram* s_bright = nullptr;
 static CCGLProgram* s_blur = nullptr;
 static CCGLProgram* s_composite = nullptr;
+static CCGLProgram* s_avg1 = nullptr;
+static CCGLProgram* s_avg2 = nullptr;
 static BloomTarget s_levels[3][2];
+static BloomTarget s_avgSmall;
+static BloomTarget s_avgPair[2];
+static int s_avgIndex = 0;
+static bool s_avgReady = false;
 static GLuint s_scene = 0;
 static int s_width = 0;
 static int s_height = 0;
@@ -160,11 +213,16 @@ static bool ensurePrograms() {
     s_bright = makeProgram(BRIGHT);
     s_blur = makeProgram(BLUR);
     s_composite = makeProgram(COMPOSITE);
+    s_avg1 = makeProgram(AVG1);
+    s_avg2 = makeProgram(AVG2);
     s_scene = 0;
     for (auto& level : s_levels) {
         for (auto& target : level) target = BloomTarget{};
     }
-    if (!s_bright || !s_blur || !s_composite) {
+    s_avgSmall = BloomTarget{};
+    for (auto& target : s_avgPair) target = BloomTarget{};
+    s_avgReady = false;
+    if (!s_bright || !s_blur || !s_composite || !s_avg1 || !s_avg2) {
         log::error("Failed to compile shaders");
         s_failed = true;
         return false;
@@ -182,36 +240,53 @@ static void makeTexture(GLuint& tex, GLenum format, int w, int h) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
+static bool makeTarget(BloomTarget& target, int w, int h) {
+    target.w = w;
+    target.h = h;
+    makeTexture(target.tex, GL_RGBA, w, h);
+    glGenFramebuffers(1, &target.fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.tex, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        log::error("Failed to create framebuffer");
+        s_failed = true;
+        return false;
+    }
+    return true;
+}
+
+static void freeTarget(BloomTarget& target) {
+    glDeleteTextures(1, &target.tex);
+    glDeleteFramebuffers(1, &target.fbo);
+    target = BloomTarget{};
+}
+
 static bool ensureTargets(int width, int height) {
     if (s_scene && s_width == width && s_height == height) return true;
 
     if (s_scene) {
         glDeleteTextures(1, &s_scene);
         for (auto& level : s_levels) {
-            for (auto& target : level) {
-                glDeleteTextures(1, &target.tex);
-                glDeleteFramebuffers(1, &target.fbo);
-            }
+            for (auto& target : level) freeTarget(target);
         }
+        freeTarget(s_avgSmall);
+        for (auto& target : s_avgPair) freeTarget(target);
     }
     s_width = width;
     s_height = height;
+    s_avgIndex = 0;
+    s_avgReady = false;
     makeTexture(s_scene, GL_RGB, width, height);
 
     for (int i = 0; i < 3; i++) {
+        int h = 270 >> i;
         for (auto& target : s_levels[i]) {
-            target.h = 270 >> i;
-            target.w = std::max(1, target.h * width / height);
-            makeTexture(target.tex, GL_RGBA, target.w, target.h);
-            glGenFramebuffers(1, &target.fbo);
-            glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.tex, 0);
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                log::error("Failed to create framebuffer");
-                s_failed = true;
-                return false;
-            }
+            if (!makeTarget(target, std::max(1, h * width / height), h)) return false;
         }
+    }
+    if (!makeTarget(s_avgSmall, 16, 16)) return false;
+    for (auto& target : s_avgPair) {
+        if (!makeTarget(target, 1, 1)) return false;
     }
     return true;
 }
@@ -243,11 +318,11 @@ static void applyShader() {
 
     // Save GL state so it can be restored
     GLint oldFbo = 0, oldBuffer = 0, oldUnit = 0;
-    GLint oldTextures[4] = {};
+    GLint oldTextures[5] = {};
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFbo);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldBuffer);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &oldUnit);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTextures[i]);
     }
@@ -269,6 +344,26 @@ static void applyShader() {
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, pos);
         glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uv);
+
+        bool smart = Mod::get()->getSettingValue<bool>("smart-mode");
+        if (smart) {
+            // Measure how bright the screen is (smoothed over time)
+            s_avg1->use();
+            pass(s_avg1, s_scene, s_avgSmall, 0.f, 0.f);
+            s_avg2->use();
+            auto& prev = s_avgPair[s_avgIndex];
+            auto& next = s_avgPair[1 - s_avgIndex];
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, prev.tex);
+            glActiveTexture(GL_TEXTURE0);
+            glUniform1i(glGetUniformLocation(s_avg2->getProgram(), "u_prev"), 1);
+            setFloat(s_avg2, "u_rate", s_avgReady ? 0.06f : 1.f);
+            pass(s_avg2, s_avgSmall.tex, next, 0.f, 0.f);
+            s_avgIndex = 1 - s_avgIndex;
+            s_avgReady = true;
+        } else {
+            s_avgReady = false;
+        }
 
         auto& first = s_levels[0][0];
         s_bright->use();
@@ -293,6 +388,9 @@ static void applyShader() {
             glBindTexture(GL_TEXTURE_2D, s_levels[i][0].tex);
             glUniform1i(glGetUniformLocation(id, names[i]), i + 1);
         }
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, s_avgPair[s_avgIndex].tex);
+        glUniform1i(glGetUniformLocation(id, "u_avg"), 4);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, s_scene);
         setFloat(s_composite, "u_bloom", readSetting("glow-amount"));
@@ -303,6 +401,7 @@ static void applyShader() {
         setFloat(s_composite, "u_vignette", readSetting("vignette"));
         setFloat(s_composite, "u_chroma", readSetting("chroma"));
         setFloat(s_composite, "u_antiflash", Mod::get()->getSettingValue<bool>("anti-flash") ? 1.f : 0.f);
+        setFloat(s_composite, "u_smart", smart ? readSetting("smart-strength") : 0.f);
         setFloat(s_composite, "u_compare", Mod::get()->getSettingValue<bool>("compare") ? 1.f : 0.f);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
@@ -310,7 +409,7 @@ static void applyShader() {
     // Restore GL state
     glBindFramebuffer(GL_FRAMEBUFFER, oldFbo);
     glViewport(vp[0], vp[1], vp[2], vp[3]);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, oldTextures[i]);
     }
