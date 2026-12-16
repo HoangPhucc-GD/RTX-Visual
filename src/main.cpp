@@ -112,8 +112,10 @@ void main() {
 
     // Smart mode: dark screens get more effect, bright screens get less
     float screen = dot(texture2D(u_avg, vec2(0.5)).rgb, vec3(0.2126, 0.7152, 0.0722));
-    float aim = mix(1.4, 0.35, smoothstep(0.30, 0.65, screen));
+    float bright = smoothstep(0.25, 0.55, screen);
+    float aim = mix(1.5, 0.05, bright);
     float smart = mix(1.0, aim, u_smart);
+    float cut = u_smart * bright;
 
     glow = (glow * u_bloom + rays * (u_rays / 12.0)) * smart;
     glow /= (1.0 + glow * 0.5); // soft limit so the glow never blows out
@@ -121,13 +123,19 @@ void main() {
 
     float gray = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(gray), col, u_saturation);
-    col = (col - 0.5) * u_contrast + 0.5;
+    col = (col - 0.5) * mix(u_contrast, 1.0, cut) + 0.5;
+    col *= 1.0 - 0.25 * cut; // bright screens: pull the whole image down a bit
     col *= 1.0 - u_vignette * smoothstep(0.35, 0.75, length(dir));
 
     // Compare mode: left half is the original
     if (u_compare > 0.5) {
         if (v_uv.x < 0.5) col = texture2D(u_tex, v_uv).rgb;
         if (abs(v_uv.x - 0.5) < 0.0015) col = vec3(1.0);
+        // Bar at the top: length = measured screen brightness, red = effect reduced, green = effect boosted
+        if (v_uv.y > 0.96) {
+            if (v_uv.x < 0.5) col = vec3(0.1);
+            if (v_uv.x < screen * 0.5) col = smart < 0.999 ? vec3(1.0, 0.25, 0.25) : vec3(0.25, 1.0, 0.35);
+        }
     }
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

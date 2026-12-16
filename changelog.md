@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.1
+- Smart Mode is stronger: bright screens now get almost no glow, a slightly darker image and no extra contrast
+- Compare mode now shows a brightness bar at the top, so you can see what Smart Mode measures
+
 ## v1.3.0
 - Added Smart Mode: the effect adapts to how bright the visible screen is
 - Bright levels (white blocks, bright backgrounds) get a weaker effect to avoid glare
