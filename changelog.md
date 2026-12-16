@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.3
+- Smart Mode no longer cuts the effect almost completely on bright levels
+- Bright levels now keep 30% of the glow by default
+- Added the Effect On Bright Levels setting to change that amount
+- Bright levels are no longer darkened and keep most of their contrast
+
 ## v1.3.2
 - Fixed Smart Mode: it now measures how much of the screen is bright enough to glow, instead of the average brightness
 - Levels with white clouds, bright skies or white blocks now get a much weaker glow

@@ -6,7 +6,7 @@
     },
     "id": "hoangphuccgd.rtx-visual",
     "name": "RTX Visual",
-    "version": "v1.3.2",
+    "version": "v1.3.3",
     "developer": "HoangPhuccGD",
     "description": "RTX-style visuals: soft glow, light rays, darker backgrounds and vivid colors.",
     "settings": {
@@ -38,7 +38,7 @@
             "type": "bool",
             "name": "Smart Mode",
             "default": true,
-            "description": "Measures how much of the screen is bright (white blocks, clouds, bright sky). Bright screens get a weaker glow and a slightly darker image. Dark screens get a stronger effect."
+            "description": "Measures how much of the screen is bright (white blocks, clouds, bright sky). Bright screens get a weaker glow, dark screens get a stronger effect."
         },
         "smart-strength": {
             "type": "float",
@@ -47,6 +47,17 @@
             "min": 0.0,
             "max": 1.0,
             "description": "How strongly Smart Mode changes the effect. 0 = no change, 1 = full.",
+            "control": {
+                "slider": true
+            }
+        },
+        "smart-min": {
+            "type": "float",
+            "name": "Effect On Bright Levels",
+            "default": 0.3,
+            "min": 0.0,
+            "max": 1.0,
+            "description": "How much of the glow stays on very bright levels. 0 = none, 1 = full. Raise it if the effect is too weak on bright levels.",
             "control": {
                 "slider": true
             }

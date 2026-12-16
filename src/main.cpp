@@ -76,6 +76,7 @@ uniform float u_compare;
 uniform float u_antiflash;
 uniform sampler2D u_avg;
 uniform float u_smart;
+uniform float u_smartmin;
 
 void main() {
     vec2 dir = v_uv - 0.5;
@@ -114,7 +115,7 @@ void main() {
     // Dark screens get more effect, screens full of bright blocks get less.
     float screen = dot(texture2D(u_avg, vec2(0.5)).rgb, vec3(0.2126, 0.7152, 0.0722)) / 6.0;
     float bright = smoothstep(0.02, 0.14, screen);
-    float aim = mix(1.5, 0.05, bright);
+    float aim = mix(1.4, u_smartmin, bright);
     float smart = mix(1.0, aim, u_smart);
     float cut = u_smart * bright;
 
@@ -124,8 +125,8 @@ void main() {
 
     float gray = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(gray), col, u_saturation);
-    col = (col - 0.5) * mix(u_contrast, 1.0, cut) + 0.5;
-    col *= 1.0 - 0.25 * cut; // bright screens: pull the whole image down a bit
+    col = (col - 0.5) * mix(u_contrast, 1.0, cut * 0.4) + 0.5;
+    col *= 1.0 - 0.06 * cut; // bright screens: pull the image down very slightly
     col *= 1.0 - u_vignette * smoothstep(0.35, 0.75, length(dir));
 
     // Compare mode: left half is the original
@@ -413,6 +414,7 @@ static void applyShader() {
         setFloat(s_composite, "u_chroma", readSetting("chroma"));
         setFloat(s_composite, "u_antiflash", Mod::get()->getSettingValue<bool>("anti-flash") ? 1.f : 0.f);
         setFloat(s_composite, "u_smart", smart ? readSetting("smart-strength") : 0.f);
+        setFloat(s_composite, "u_smartmin", readSetting("smart-min"));
         setFloat(s_composite, "u_compare", Mod::get()->getSettingValue<bool>("compare") ? 1.f : 0.f);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
